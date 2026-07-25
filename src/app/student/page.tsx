@@ -96,7 +96,7 @@ function StudentFlow() {
           placeholder="4桁のルーム番号" 
           value={roomCode}
           onChange={e => setRoomCode(e.target.value)}
-          className="w-full max-w-xs text-center text-2xl tracking-widest p-4 border-2 rounded-xl focus:ring-4 focus:ring-blue-500"
+          className="w-full max-w-xs text-center text-3xl font-bold tracking-widest p-4 border-2 border-slate-300 rounded-xl focus:ring-4 focus:ring-blue-500 text-black bg-white placeholder:text-slate-400 placeholder:font-normal"
         />
         <button onClick={() => handleJoin(roomCode)} className="px-8 py-4 bg-blue-600 text-white font-bold rounded-full flex items-center gap-2 hover:bg-blue-700">
           入室する <ArrowRight size={20}/>
@@ -109,8 +109,8 @@ function StudentFlow() {
     if (session?.settings.isAnonymous) {
       return (
         <div className="flex flex-col items-center justify-center p-8 space-y-6 text-center">
-          <h2 className="text-2xl font-bold">このルームは「匿名」です</h2>
-          <p className="text-slate-600">名前を入力せずに意見を投稿できます。</p>
+          <h2 className="text-3xl font-bold text-black">このルームは「匿名」です</h2>
+          <p className="text-slate-800 font-medium text-lg">名前を入力せずに意見を投稿できます。</p>
           <button onClick={() => setStep('VOTE')} className="px-8 py-4 bg-blue-600 text-white font-bold rounded-full">
             意見入力へ進む
           </button>
@@ -122,15 +122,16 @@ function StudentFlow() {
     
     return (
       <div className="flex flex-col items-center justify-center p-8 space-y-6 w-full max-w-md mx-auto">
-        <h2 className="text-2xl font-bold">自分の名前を選択してください</h2>
-        <div className="w-full max-h-64 overflow-y-auto border-2 rounded-xl">
+        <h2 className="text-2xl font-bold text-black">自分の名前を選択してください</h2>
+        <div className="w-full max-h-64 overflow-y-auto border-2 border-slate-300 rounded-xl bg-white">
           {students.map(s => (
             <button
               key={s.id}
               onClick={() => setSelectedStudent(s)}
-              className={cn("w-full p-4 text-left border-b last:border-0 hover:bg-blue-50 transition-colors", selectedStudent?.id === s.id ? "bg-blue-100 font-bold" : "")}
+              className={cn("w-full p-4 text-left border-b last:border-0 hover:bg-blue-50 transition-colors", selectedStudent?.id === s.id ? "bg-blue-100" : "")}
             >
-              <span className="inline-block w-8 text-slate-400">{s.number}.</span> {s.name}
+              <span className="inline-block w-8 text-slate-500 font-bold">{s.number}.</span> 
+              <span className="text-black font-bold text-xl">{s.name}</span>
             </button>
           ))}
           {students.length === 0 && <div className="p-4 text-center">名簿がありません</div>}
@@ -145,15 +146,15 @@ function StudentFlow() {
   if (step === 'VOTE') {
     return (
       <form onSubmit={handleVoteSubmit} className="p-6 sm:p-12 space-y-10 w-full max-w-2xl mx-auto bg-white rounded-3xl shadow-xl mt-8">
-        <div className="flex justify-between items-center mb-6 border-b pb-4">
-          <span className="font-bold text-slate-600">ルーム: {roomCode}</span>
-          <span className="flex items-center gap-2 bg-slate-100 px-3 py-1 rounded-full text-slate-700">
-            <User size={16}/> {session?.settings.isAnonymous ? '匿名' : selectedStudent?.name}
+        <div className="flex justify-between items-center mb-6 border-b-2 border-slate-200 pb-4">
+          <span className="font-bold text-black text-lg">ルーム: {roomCode}</span>
+          <span className="flex items-center gap-2 bg-slate-200 px-4 py-1.5 rounded-full text-black font-bold">
+            <User size={18}/> {session?.settings.isAnonymous ? '匿名' : selectedStudent?.name}
           </span>
         </div>
         
         <div className="space-y-4">
-          <label className="block text-xl font-bold text-slate-800 text-center">1. あなたの立場は？</label>
+          <label className="block text-2xl font-black text-black text-center">1. あなたの立場は？</label>
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             {stances.map((s) => (
               <button
@@ -174,7 +175,7 @@ function StudentFlow() {
         </div>
 
         <div className="space-y-4">
-          <label htmlFor="comment" className="block text-xl font-bold text-slate-800 text-center">
+          <label htmlFor="comment" className="block text-2xl font-black text-black text-center">
             2. その理由を教えてください
           </label>
           <textarea
@@ -183,7 +184,7 @@ function StudentFlow() {
             value={comment}
             onChange={(e) => setComment(e.target.value)}
             placeholder="理由や意見を書いてください..."
-            className="w-full p-5 rounded-2xl border-2 border-slate-200 bg-slate-50 text-lg focus:ring-4 focus:ring-blue-500/20 focus:border-blue-500 resize-none outline-none"
+            className="w-full p-5 rounded-2xl border-2 border-slate-300 bg-white text-xl text-black font-bold focus:ring-4 focus:ring-blue-500/20 focus:border-blue-500 resize-none outline-none placeholder:text-slate-400 placeholder:font-normal shadow-inner"
           />
         </div>
 
