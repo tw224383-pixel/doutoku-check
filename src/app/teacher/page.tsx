@@ -1,14 +1,15 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef, useCallback } from 'react';
 import { db } from '@/lib/firebase';
-import { ref, set, onValue, remove } from 'firebase/database';
-import { StudentInfo, Opinion, RoomSession } from '@/types';
+import { ref, set, onValue, remove, update } from 'firebase/database';
+import { StudentInfo, Opinion, RoomSession, Stance } from '@/types';
 import { QRCodeSVG } from 'qrcode.react';
 import { PieChart, Pie, Cell, ResponsiveContainer, Tooltip, Legend } from 'recharts';
-import { RefreshCcw, Settings, Users, ArrowLeft, Maximize, X } from 'lucide-react';
+import { RefreshCcw, Settings, Users, ArrowLeft, Maximize, X, Download, Edit3 } from 'lucide-react';
 import Link from 'next/link';
 import { cn } from '@/lib/utils';
+import { toPng } from 'html-to-image';
 
 // Helper for word cloud
 const generateWordCloud = (opinions: Opinion[]) => {
@@ -36,6 +37,12 @@ export default function TeacherPage() {
   const [roster, setRoster] = useState<StudentInfo[]>([]);
   const [newStudent, setNewStudent] = useState({ number: '', name: '' });
   const [isQrExpanded, setIsQrExpanded] = useState(false);
+  
+  // Dashboard Enhancements State
+  const [expandedSection, setExpandedSection] = useState<'pie' | 'wordcloud' | Stance | null>(null);
+  const dashboardRef = useRef<HTMLDivElement>(null);
+  const [themeInput, setThemeInput] = useState('');
+  const [isExporting, setIsExporting] = useState(false);
 
   // Dashboard State (Firebase)
   const [session, setSession] = useState<RoomSession | null>(null);
@@ -108,6 +115,45 @@ export default function TeacherPage() {
       setSession(null);
     }
   };
+
+  // Theme Sync
+  useEffect(() => {
+    if (session?.settings?.theme !== undefined) {
+      setThemeInput(session.settings.theme);
+    }
+  }, [session?.settings?.theme]);
+
+  const handleThemeBlur = async () => {
+    if (roomCode) {
+      await update(ref(db, `rooms/${roomCode}/settings`), { theme: themeInput });
+    }
+  };
+
+  // Export Image
+  const exportImage = useCallback(() => {
+    if (dashboardRef.current === null) return;
+    setIsExporting(true);
+    
+    // Some elements (like full screen buttons) should be hidden during export.
+    // We add a specific class to the wrapper during export if needed, or rely on html-to-image filter,
+    // but the simplest way is to use a specific container for export.
+    toPng(dashboardRef.current, { cacheBust: true, backgroundColor: '#f1f5f9' }) // bg-slate-100
+      .then((dataUrl) => {
+        const link = document.createElement('a');
+        const dateStr = new Date().toLocaleDateString('ja-JP').replace(/\//g, '-');
+        const themeStr = themeInput ? `_${themeInput}` : '';
+        link.download = `ホンネキャンバス_${dateStr}${themeStr}.png`;
+        link.href = dataUrl;
+        link.click();
+      })
+      .catch((err) => {
+        console.error('Failed to export image', err);
+        alert('画像の保存に失敗しました。');
+      })
+      .finally(() => {
+        setIsExporting(false);
+      });
+  }, [dashboardRef, themeInput]);
 
   if (!roomCode) {
     return (
@@ -213,108 +259,170 @@ export default function TeacherPage() {
     joinUrl = currentUrl.replace('/teacher', '/student') + `?room=${roomCode}`;
   }
 
+  const renderPieChart = () => (
+    <div className="w-full h-full min-h-[250px] flex-1">
+      <ResponsiveContainer width="100%" height="100%">
+        <PieChart>
+          <Pie data={chartData} cx="50%" cy="50%" innerRadius="40%" outerRadius="70%" paddingAngle={5} dataKey="value" label>
+            {chartData.map((entry, index) => (
+              <Cell key={`cell-${index}`} fill={entry.color} />
+            ))}
+          </Pie>
+          <Tooltip />
+          <Legend />
+        </PieChart>
+      </ResponsiveContainer>
+    </div>
+  );
+
+  const renderWordCloud = () => (
+    <div className="flex-1 flex flex-wrap items-center justify-center gap-4 p-4">
+      {wordCloudData.length > 0 ? (
+        wordCloudData.map((word, i) => (
+          <span
+            key={i}
+            style={{ fontSize: `${Math.max(1.5, word.value * 1.2 + 1.5)}rem`, opacity: Math.max(0.5, 1 - i * 0.05) }}
+            className="font-bold text-blue-600 transition-all hover:scale-110 cursor-default"
+          >
+            {word.text}
+          </span>
+        ))
+      ) : <div className="text-slate-400">データがありません</div>}
+    </div>
+  );
+
+  const renderStanceColumn = (stance: Stance) => (
+    <div className="p-4 flex-1 overflow-y-auto space-y-4">
+      {opinionsList
+        .filter(o => o.stance === stance)
+        .sort((a, b) => b.timestamp - a.timestamp)
+        .map((opinion) => (
+          <div key={opinion.id} className="bg-white p-4 rounded-xl shadow-sm border border-black/5 relative animate-in fade-in slide-in-from-bottom-4 duration-500">
+            {!session.settings.isAnonymous && opinion.name && (
+              <div className="font-bold text-sm text-blue-700 mb-1">{opinion.name}</div>
+            )}
+            <p className="text-slate-700 text-lg font-medium">{opinion.comment}</p>
+            <div className="text-xs text-slate-400 mt-2 text-right">
+              {new Date(opinion.timestamp).toLocaleTimeString('ja-JP')}
+            </div>
+          </div>
+        ))}
+      {stats[stance] === 0 && (
+        <div className="text-center text-slate-400 py-8 text-sm">意見がありません</div>
+      )}
+    </div>
+  );
+
   return (
-    <div className="min-h-screen bg-slate-100 p-4 sm:p-8 flex flex-col">
-      <header className="flex flex-col sm:flex-row justify-between items-center mb-8 gap-6 bg-white p-6 rounded-2xl shadow-sm border border-slate-200">
-        <div className="flex items-center gap-8">
-          <div className="text-center">
-            <div className="text-sm font-bold text-slate-500 mb-1">ルーム番号</div>
-            <div className="text-4xl font-extrabold tracking-widest text-blue-700 bg-blue-50 px-6 py-2 rounded-xl border border-blue-100">
+    <div className="min-h-screen bg-slate-100 flex flex-col relative">
+      {/* 画面上部の固定ヘッダー (エクスポート対象外) */}
+      <header className="flex flex-col sm:flex-row justify-between items-center gap-6 bg-white p-4 sm:p-6 shadow-sm border-b border-slate-200 z-10 sticky top-0">
+        <div className="flex items-center gap-6 w-full sm:w-auto">
+          <div className="text-center shrink-0">
+            <div className="text-xs font-bold text-slate-500 mb-1">ルーム</div>
+            <div className="text-3xl font-extrabold tracking-widest text-blue-700 bg-blue-50 px-4 py-1.5 rounded-xl border border-blue-100">
               {roomCode}
             </div>
           </div>
           <div 
-            className="flex flex-col items-center p-2 bg-white rounded-xl shadow-sm border border-slate-100 relative group cursor-pointer" 
+            className="flex flex-col items-center p-2 bg-white rounded-xl shadow-sm border border-slate-200 relative group cursor-pointer shrink-0" 
             onClick={() => setIsQrExpanded(true)}
             title="クリックして拡大"
           >
-            {joinUrl && <QRCodeSVG value={joinUrl} size={100} level="M" />}
-            <div className="text-xs text-slate-500 mt-2 font-mono truncate max-w-[150px]">{joinUrl}</div>
+            {joinUrl && <QRCodeSVG value={joinUrl} size={64} level="M" />}
             <div className="absolute inset-0 bg-black/60 text-white rounded-xl opacity-0 group-hover:opacity-100 flex items-center justify-center transition-opacity">
-              <Maximize size={32} />
+              <Maximize size={24} />
             </div>
+          </div>
+          {/* テーマ入力 */}
+          <div className="flex-1 min-w-[200px]">
+            <label className="text-xs font-bold text-slate-500 flex items-center gap-1 mb-1">
+              <Edit3 size={12} /> 本日のテーマ (自動保存)
+            </label>
+            <input
+              type="text"
+              placeholder="例：SNSの使い方について"
+              value={themeInput}
+              onChange={(e) => setThemeInput(e.target.value)}
+              onBlur={handleThemeBlur}
+              className="w-full text-xl sm:text-2xl font-bold p-2 border-b-2 border-slate-300 bg-transparent focus:outline-none focus:border-blue-600 transition-colors"
+            />
           </div>
         </div>
         
-        <div className="flex gap-4">
-          <div className="px-4 py-2 bg-slate-100 text-slate-700 rounded-lg font-medium flex items-center">
-            モード: {session.settings.isAnonymous ? '匿名' : '記名'}
+        <div className="flex gap-3 shrink-0 flex-wrap justify-end">
+          <div className="px-3 py-2 bg-slate-100 text-slate-700 rounded-lg font-bold flex items-center text-sm">
+            {session.settings.isAnonymous ? '匿名' : '記名'}
           </div>
-          <button onClick={endSession} className="flex items-center gap-2 px-4 py-2 bg-red-100 hover:bg-red-200 text-red-700 rounded-lg font-medium transition-colors">
-            <RefreshCcw size={18} /> ルーム終了
+          <button 
+            onClick={exportImage} 
+            disabled={isExporting}
+            className="flex items-center gap-2 px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg font-bold transition-colors disabled:opacity-50 shadow-sm"
+          >
+            {isExporting ? <RefreshCcw size={18} className="animate-spin" /> : <Download size={18} />}
+            画像保存
+          </button>
+          <button onClick={endSession} className="flex items-center gap-2 px-4 py-2 bg-red-100 hover:bg-red-200 text-red-700 rounded-lg font-bold transition-colors">
+            <RefreshCcw size={18} /> 終了
           </button>
         </div>
       </header>
 
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-8 mb-8">
-        <div className="bg-white p-6 rounded-2xl shadow-sm border border-slate-200 flex flex-col items-center">
-          <h2 className="text-lg font-bold text-slate-700 mb-4 w-full border-b pb-2">割合 (計: {opinionsList.length}件)</h2>
-          {opinionsList.length > 0 ? (
-            <div className="w-full h-64">
-              <ResponsiveContainer width="100%" height="100%">
-                <PieChart>
-                  <Pie data={chartData} cx="50%" cy="50%" innerRadius={60} outerRadius={80} paddingAngle={5} dataKey="value">
-                    {chartData.map((entry, index) => (
-                      <Cell key={`cell-${index}`} fill={entry.color} />
-                    ))}
-                  </Pie>
-                  <Tooltip />
-                  <Legend />
-                </PieChart>
-              </ResponsiveContainer>
+      {/* エクスポート対象エリア */}
+      <div ref={dashboardRef} className="flex-1 flex flex-col p-4 sm:p-8 bg-slate-100 gap-6">
+        
+        {/* 画像保存時に見出しとしてテーマを出すための隠し要素 (普段は非表示、エクスポート時のみ見えるレイアウトにするのは難しいので、テーマ入力欄を上部に置くか、そのまま保存する) */}
+        {/* 実装として、dashboardRef内の上部にテーマを静的に表示します */}
+        {themeInput && (
+          <div className="bg-white p-6 rounded-2xl shadow-sm border border-slate-200 text-center mb-2">
+            <h2 className="text-sm font-bold text-blue-600 mb-1">本日のテーマ</h2>
+            <h1 className="text-3xl font-black text-slate-800">{themeInput}</h1>
+          </div>
+        )}
+
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+          {/* 円グラフ */}
+          <div className="bg-white p-6 rounded-2xl shadow-sm border border-slate-200 flex flex-col group relative">
+            <div className="flex justify-between items-center mb-4 border-b pb-2">
+              <h2 className="text-lg font-bold text-slate-700">割合 (計: {opinionsList.length}件)</h2>
+              <button onClick={() => setExpandedSection('pie')} className="text-slate-400 hover:text-blue-600 transition-colors p-1" title="全画面表示">
+                <Maximize size={18} />
+              </button>
             </div>
-          ) : (
-            <div className="flex-1 flex items-center justify-center text-slate-400">データがありません</div>
-          )}
+            {opinionsList.length > 0 ? renderPieChart() : <div className="flex-1 flex items-center justify-center text-slate-400">データがありません</div>}
+          </div>
+
+          {/* ワードクラウド */}
+          <div className="bg-white p-6 rounded-2xl shadow-sm border border-slate-200 lg:col-span-2 flex flex-col relative">
+            <div className="flex justify-between items-center mb-4 border-b pb-2">
+              <h2 className="text-lg font-bold text-slate-700">頻出キーワード</h2>
+              <button onClick={() => setExpandedSection('wordcloud')} className="text-slate-400 hover:text-blue-600 transition-colors p-1" title="全画面表示">
+                <Maximize size={18} />
+              </button>
+            </div>
+            {renderWordCloud()}
+          </div>
         </div>
 
-        <div className="bg-white p-6 rounded-2xl shadow-sm border border-slate-200 lg:col-span-2 flex flex-col">
-          <h2 className="text-lg font-bold text-slate-700 mb-4 border-b pb-2">頻出キーワード</h2>
-          <div className="flex-1 flex flex-wrap items-center justify-center gap-4 p-4">
-            {wordCloudData.length > 0 ? (
-              wordCloudData.map((word, i) => (
-                <span
-                  key={i}
-                  style={{ fontSize: `${Math.max(1, word.value * 0.8 + 1)}rem`, opacity: Math.max(0.4, 1 - i * 0.05) }}
-                  className="font-bold text-blue-600 transition-all hover:scale-110 cursor-default"
-                >
-                  {word.text}
-                </span>
-              ))
-            ) : <div className="text-slate-400">データがありません</div>}
-          </div>
+        {/* 意見一覧 */}
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-6 flex-1 min-h-[400px]">
+          {(['agree', 'neutral', 'disagree'] as const).map((stance) => (
+            <div key={stance} className={`rounded-2xl border ${STANCE_CONFIG[stance].borderColor} ${STANCE_CONFIG[stance].bgColor} overflow-hidden flex flex-col relative`}>
+              <div className={`p-4 border-b ${STANCE_CONFIG[stance].borderColor} font-bold flex justify-between items-center`} style={{ color: STANCE_CONFIG[stance].color }}>
+                <span className="text-lg">{STANCE_CONFIG[stance].label} ({stats[stance]})</span>
+                <button onClick={() => setExpandedSection(stance)} className="opacity-70 hover:opacity-100 transition-opacity p-1" title="全画面表示">
+                  <Maximize size={18} />
+                </button>
+              </div>
+              <div className="flex-1 overflow-hidden flex flex-col">
+                {renderStanceColumn(stance)}
+              </div>
+            </div>
+          ))}
         </div>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-6 flex-1">
-        {(['agree', 'neutral', 'disagree'] as const).map((stance) => (
-          <div key={stance} className={`rounded-2xl border ${STANCE_CONFIG[stance].borderColor} ${STANCE_CONFIG[stance].bgColor} overflow-hidden flex flex-col`}>
-            <div className={`p-4 border-b ${STANCE_CONFIG[stance].borderColor} font-bold text-center`} style={{ color: STANCE_CONFIG[stance].color }}>
-              {STANCE_CONFIG[stance].label} ({stats[stance]})
-            </div>
-            <div className="p-4 flex-1 overflow-y-auto space-y-4 max-h-[600px]">
-              {opinionsList
-                .filter(o => o.stance === stance)
-                .sort((a, b) => b.timestamp - a.timestamp)
-                .map((opinion) => (
-                  <div key={opinion.id} className="bg-white p-4 rounded-xl shadow-sm border border-black/5 relative animate-in fade-in slide-in-from-bottom-4 duration-500">
-                    {!session.settings.isAnonymous && opinion.name && (
-                      <div className="font-bold text-sm text-blue-700 mb-1">{opinion.name}</div>
-                    )}
-                    <p className="text-slate-700">{opinion.comment}</p>
-                    <div className="text-[10px] text-slate-400 mt-2 text-right">
-                      {new Date(opinion.timestamp).toLocaleTimeString('ja-JP')}
-                    </div>
-                  </div>
-                ))}
-              {stats[stance] === 0 && (
-                <div className="text-center text-slate-400 py-8 text-sm">意見がありません</div>
-              )}
-            </div>
-          </div>
-        ))}
-      </div>
-
+      {/* QRコード全画面モーダル */}
       {isQrExpanded && (
         <div 
           className="fixed inset-0 z-[100] bg-black/80 backdrop-blur-sm flex flex-col items-center justify-center p-4 animate-in fade-in duration-200"
@@ -336,6 +444,57 @@ export default function TeacherPage() {
               {joinUrl}
             </div>
             <p className="mt-8 text-slate-500 text-lg font-medium">スマホやタブレットのカメラで読み取ってください</p>
+          </div>
+        </div>
+      )}
+
+      {/* 各セクション全画面モーダル */}
+      {expandedSection && (
+        <div 
+          className="fixed inset-0 z-[100] bg-black/90 backdrop-blur-sm flex flex-col items-center justify-center p-4 sm:p-12 animate-in fade-in duration-200"
+          onClick={() => setExpandedSection(null)}
+        >
+          <button 
+            className="absolute top-6 right-6 text-white/70 hover:text-white bg-white/10 hover:bg-white/20 p-4 rounded-full transition-colors z-10"
+            onClick={() => setExpandedSection(null)}
+          >
+            <X size={32} />
+          </button>
+          
+          <div 
+            className="bg-white w-full h-full max-w-7xl rounded-3xl shadow-2xl flex flex-col overflow-hidden animate-in zoom-in-95 duration-200"
+            onClick={e => e.stopPropagation()}
+          >
+            {expandedSection === 'pie' && (
+              <div className="flex-1 flex flex-col p-8">
+                <h2 className="text-3xl font-bold text-slate-800 mb-8 border-b pb-4">全体の割合 (計: {opinionsList.length}件)</h2>
+                {opinionsList.length > 0 ? renderPieChart() : <div className="flex-1 flex items-center justify-center text-slate-400 text-2xl">データがありません</div>}
+              </div>
+            )}
+
+            {expandedSection === 'wordcloud' && (
+              <div className="flex-1 flex flex-col p-8">
+                <h2 className="text-3xl font-bold text-slate-800 mb-8 border-b pb-4">頻出キーワード</h2>
+                <div className="flex-1 flex items-center justify-center">
+                  {renderWordCloud()}
+                </div>
+              </div>
+            )}
+
+            {(expandedSection === 'agree' || expandedSection === 'neutral' || expandedSection === 'disagree') && (
+              <div className={`flex-1 flex flex-col bg-white overflow-hidden`}>
+                <div 
+                  className={`p-6 border-b-4 ${STANCE_CONFIG[expandedSection].borderColor} ${STANCE_CONFIG[expandedSection].bgColor}`}
+                >
+                  <h2 className="text-4xl font-black text-center" style={{ color: STANCE_CONFIG[expandedSection].color }}>
+                    {STANCE_CONFIG[expandedSection].label} ({stats[expandedSection]})
+                  </h2>
+                </div>
+                <div className="flex-1 overflow-hidden bg-slate-50 p-4 sm:p-8">
+                   {renderStanceColumn(expandedSection)}
+                </div>
+              </div>
+            )}
           </div>
         </div>
       )}

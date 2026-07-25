@@ -17,6 +17,7 @@ export interface StudentInfo {
 export interface RoomSession {
   settings: {
     isAnonymous: boolean;
+    theme?: string;
   };
   students: Record<string, StudentInfo>;
   opinions: Record<string, Opinion>;

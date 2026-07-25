@@ -152,6 +152,13 @@ function StudentFlow() {
             <User size={18}/> {session?.settings.isAnonymous ? '匿名' : selectedStudent?.name}
           </span>
         </div>
+
+        {session?.settings.theme && (
+          <div className="bg-blue-50 border-2 border-blue-200 rounded-2xl p-6 text-center shadow-sm">
+            <h3 className="text-sm font-bold text-blue-600 mb-2">本日のテーマ</h3>
+            <p className="text-3xl font-black text-slate-900 leading-snug">{session.settings.theme}</p>
+          </div>
+        )}
         
         <div className="space-y-4">
           <label className="block text-2xl font-black text-black text-center">1. あなたの立場は？</label>
