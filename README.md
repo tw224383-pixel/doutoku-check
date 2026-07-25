@@ -1,4 +1,4 @@
-# バリュー・クロス (Value Cross)
+# ホンネ・キャンバス (Honne Canvas)
 
 道徳の授業や学級活動のジレンマ課題において、児童生徒が自身の立場（賛成・反対・どちらとも言えない）と理由を投稿・共有し、クラス全体の価値観の多様性をリアルタイムで視覚化するWebアプリケーションです。
 
@@ -49,6 +49,10 @@ npm install
 4. （自動的にデプロイが開始され、数分後に公開URLが表示されます）
 
 ※ FirebaseのAPIキーなどの環境変数（`.env.local` の内容）は、公開する際に **Settings > Secrets and variables > Actions** に `NEXT_PUBLIC_FIREBASE_API_KEY` 等として登録しておくことで、自動デプロイ時にも安全に読み込まれます。
+    - Name: `NEXT_PUBLIC_FIREBASE_DATABASE_URL`
+      Secret: `https://doutoku-check-default-rtdb.firebaseio.com`
+
+これを登録し終えると、次回の自動デプロイ時（あるいは「Actions」タブから手動で再実行した際）にこれらのキーが読み込まれ、正常にFirebaseと通信できる「ホンネ・キャンバス」がGitHub Pages上で完成します！
 
 ### 4. 開発サーバーの起動 (ローカル確認用)
 ```bash

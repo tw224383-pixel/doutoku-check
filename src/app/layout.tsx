@@ -6,7 +6,7 @@ import { OpinionProvider } from "@/context/OpinionContext";
 const inter = Inter({ subsets: ["latin"] });
 
 export const metadata: Metadata = {
-  title: "バリュー・クロス",
+  title: "ホンネ・キャンバス",
   description: "多様な意見をリアルタイムで共有・視覚化するアプリ",
 };
 

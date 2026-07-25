@@ -42,7 +42,7 @@ export default function TeacherPage() {
 
   // Load roster from LocalStorage
   useEffect(() => {
-    const saved = localStorage.getItem('value-cross-roster');
+    const saved = localStorage.getItem('honne-canvas-roster');
     if (saved) {
       try { setRoster(JSON.parse(saved)); } catch (e) { console.error(e); }
     }
@@ -50,7 +50,7 @@ export default function TeacherPage() {
 
   const saveRoster = (newRoster: StudentInfo[]) => {
     setRoster(newRoster);
-    localStorage.setItem('value-cross-roster', JSON.stringify(newRoster));
+    localStorage.setItem('honne-canvas-roster', JSON.stringify(newRoster));
   };
 
   const handleAddStudent = () => {

@@ -8,7 +8,7 @@ export default function LandingPage() {
     <main className="flex-1 flex flex-col items-center justify-center p-6 sm:p-12">
       <div className="w-full max-w-2xl bg-white rounded-3xl shadow-xl overflow-hidden border border-slate-100">
         <div className="p-8 sm:p-12 bg-slate-900 text-white text-center">
-          <h1 className="text-3xl sm:text-4xl font-extrabold tracking-tight mb-4">バリュー・クロス</h1>
+          <h1 className="text-3xl sm:text-4xl font-extrabold tracking-tight mb-4">ホンネ・キャンバス</h1>
           <p className="text-slate-300 text-lg">クラスの意見をリアルタイムで共有しよう</p>
         </div>
 
