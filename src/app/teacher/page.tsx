@@ -205,9 +205,12 @@ export default function TeacherPage() {
   ].filter(d => d.value > 0);
   const wordCloudData = generateWordCloud(opinionsList);
   
-  // Need absolute URL for QR code (including GitHub Pages basePath)
-  const basePath = process.env.NEXT_PUBLIC_BASE_PATH || '';
-  const joinUrl = typeof window !== 'undefined' ? `${window.location.origin}${basePath}/student?room=${roomCode}` : '';
+  // URLを動的に生成（GitHub Pagesなどのサブディレクトリ構成でも確実に動くようにする）
+  let joinUrl = '';
+  if (typeof window !== 'undefined') {
+    const currentUrl = window.location.href.split('?')[0]; // クエリパラメータを除外
+    joinUrl = currentUrl.replace('/teacher', '/student') + `?room=${roomCode}`;
+  }
 
   return (
     <div className="min-h-screen bg-slate-100 p-4 sm:p-8 flex flex-col">
