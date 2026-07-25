@@ -205,8 +205,9 @@ export default function TeacherPage() {
   ].filter(d => d.value > 0);
   const wordCloudData = generateWordCloud(opinionsList);
   
-  // Need absolute URL for QR code
-  const joinUrl = typeof window !== 'undefined' ? `${window.location.origin}/student?room=${roomCode}` : '';
+  // Need absolute URL for QR code (including GitHub Pages basePath)
+  const basePath = process.env.NEXT_PUBLIC_BASE_PATH || '';
+  const joinUrl = typeof window !== 'undefined' ? `${window.location.origin}${basePath}/student?room=${roomCode}` : '';
 
   return (
     <div className="min-h-screen bg-slate-100 p-4 sm:p-8 flex flex-col">
