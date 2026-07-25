@@ -6,7 +6,7 @@ import { ref, set, onValue, remove } from 'firebase/database';
 import { StudentInfo, Opinion, RoomSession } from '@/types';
 import { QRCodeSVG } from 'qrcode.react';
 import { PieChart, Pie, Cell, ResponsiveContainer, Tooltip, Legend } from 'recharts';
-import { RefreshCcw, Settings, Users, ArrowLeft } from 'lucide-react';
+import { RefreshCcw, Settings, Users, ArrowLeft, Maximize, X } from 'lucide-react';
 import Link from 'next/link';
 import { cn } from '@/lib/utils';
 
@@ -35,6 +35,7 @@ export default function TeacherPage() {
   const [isAnonymous, setIsAnonymous] = useState(true);
   const [roster, setRoster] = useState<StudentInfo[]>([]);
   const [newStudent, setNewStudent] = useState({ number: '', name: '' });
+  const [isQrExpanded, setIsQrExpanded] = useState(false);
 
   // Dashboard State (Firebase)
   const [session, setSession] = useState<RoomSession | null>(null);
@@ -222,9 +223,16 @@ export default function TeacherPage() {
               {roomCode}
             </div>
           </div>
-          <div className="flex flex-col items-center p-2 bg-white rounded-xl shadow-sm border border-slate-100">
+          <div 
+            className="flex flex-col items-center p-2 bg-white rounded-xl shadow-sm border border-slate-100 relative group cursor-pointer" 
+            onClick={() => setIsQrExpanded(true)}
+            title="クリックして拡大"
+          >
             {joinUrl && <QRCodeSVG value={joinUrl} size={100} level="M" />}
-            <div className="text-xs text-slate-500 mt-2 font-mono">{joinUrl}</div>
+            <div className="text-xs text-slate-500 mt-2 font-mono truncate max-w-[150px]">{joinUrl}</div>
+            <div className="absolute inset-0 bg-black/60 text-white rounded-xl opacity-0 group-hover:opacity-100 flex items-center justify-center transition-opacity">
+              <Maximize size={32} />
+            </div>
           </div>
         </div>
         
@@ -306,6 +314,31 @@ export default function TeacherPage() {
           </div>
         ))}
       </div>
+
+      {isQrExpanded && (
+        <div 
+          className="fixed inset-0 z-[100] bg-black/80 backdrop-blur-sm flex flex-col items-center justify-center p-4 animate-in fade-in duration-200"
+          onClick={() => setIsQrExpanded(false)}
+        >
+          <button 
+            className="absolute top-6 right-6 text-white/70 hover:text-white bg-white/10 hover:bg-white/20 p-4 rounded-full transition-colors"
+            onClick={() => setIsQrExpanded(false)}
+          >
+            <X size={32} />
+          </button>
+          <div 
+            className="bg-white p-8 sm:p-12 rounded-3xl flex flex-col items-center shadow-2xl scale-100 animate-in zoom-in-95 duration-200" 
+            onClick={e => e.stopPropagation()}
+          >
+            <h2 className="text-3xl font-bold text-slate-800 mb-8">ルームへ参加する</h2>
+            {joinUrl && <QRCodeSVG value={joinUrl} size={400} level="M" includeMargin={true} />}
+            <div className="text-xl text-slate-600 mt-8 font-mono font-bold bg-slate-100 px-6 py-4 rounded-xl select-all text-center max-w-full overflow-hidden text-ellipsis">
+              {joinUrl}
+            </div>
+            <p className="mt-8 text-slate-500 text-lg font-medium">スマホやタブレットのカメラで読み取ってください</p>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
