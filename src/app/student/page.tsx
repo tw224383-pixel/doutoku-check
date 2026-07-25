@@ -1,0 +1,226 @@
+'use client';
+
+import { useState, useEffect, Suspense } from 'react';
+import { useSearchParams } from 'next/navigation';
+import { db } from '@/lib/firebase';
+import { ref, get, set } from 'firebase/database';
+import { RoomSession, Stance, StudentInfo } from '@/types';
+import { cn } from '@/lib/utils';
+import { ThumbsUp, ThumbsDown, HelpCircle, Send, ArrowRight, User } from 'lucide-react';
+import Link from 'next/link';
+
+function StudentFlow() {
+  const searchParams = useSearchParams();
+  const initialRoom = searchParams.get('room') || '';
+
+  // Steps: 'JOIN' -> 'LOGIN' -> 'VOTE' -> 'DONE'
+  const [step, setStep] = useState<'JOIN' | 'LOGIN' | 'VOTE' | 'DONE'>('JOIN');
+  
+  const [roomCode, setRoomCode] = useState(initialRoom);
+  const [session, setSession] = useState<RoomSession | null>(null);
+  const [selectedStudent, setSelectedStudent] = useState<StudentInfo | null>(null);
+
+  // Form State
+  const [stance, setStance] = useState<Stance | null>(null);
+  const [comment, setComment] = useState('');
+  const [isSubmitting, setIsSubmitting] = useState(false);
+
+  useEffect(() => {
+    if (initialRoom) {
+      handleJoin(initialRoom);
+    }
+  }, [initialRoom]);
+
+  const handleJoin = async (code: string) => {
+    if (!code) return;
+    try {
+      const snapshot = await get(ref(db, `rooms/${code}`));
+      if (snapshot.exists()) {
+        setSession(snapshot.val());
+        setRoomCode(code);
+        setStep('LOGIN');
+      } else {
+        alert('無効なルーム番号です。');
+      }
+    } catch (e) {
+      console.error(e);
+      alert('エラーが発生しました。');
+    }
+  };
+
+  const handleLoginSubmit = () => {
+    if (!session?.settings.isAnonymous && !selectedStudent) {
+      alert('自分の名前を選択してください。');
+      return;
+    }
+    setStep('VOTE');
+  };
+
+  const handleVoteSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!stance || !comment.trim()) return;
+
+    setIsSubmitting(true);
+    const opinionId = Date.now().toString() + Math.random().toString(36).substring(7);
+    const name = session?.settings.isAnonymous ? '匿名' : selectedStudent?.name;
+
+    try {
+      await set(ref(db, `rooms/${roomCode}/opinions/${opinionId}`), {
+        id: opinionId,
+        stance,
+        comment,
+        name,
+        timestamp: Date.now()
+      });
+      setStep('DONE');
+    } catch (e) {
+      console.error(e);
+      alert('送信に失敗しました。');
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  const stances = [
+    { id: 'agree' as Stance, label: '賛成', icon: <ThumbsUp size={32} />, color: 'bg-emerald-100 text-emerald-700 border-emerald-300' },
+    { id: 'neutral' as Stance, label: 'どちらともいえない', icon: <HelpCircle size={32} />, color: 'bg-slate-100 text-slate-700 border-slate-300' },
+    { id: 'disagree' as Stance, label: '反対', icon: <ThumbsDown size={32} />, color: 'bg-rose-100 text-rose-700 border-rose-300' },
+  ];
+
+  if (step === 'JOIN') {
+    return (
+      <div className="flex flex-col items-center justify-center p-8 space-y-6">
+        <h2 className="text-2xl font-bold">ルームに参加する</h2>
+        <input 
+          type="number" 
+          placeholder="4桁のルーム番号" 
+          value={roomCode}
+          onChange={e => setRoomCode(e.target.value)}
+          className="w-full max-w-xs text-center text-2xl tracking-widest p-4 border-2 rounded-xl focus:ring-4 focus:ring-blue-500"
+        />
+        <button onClick={() => handleJoin(roomCode)} className="px-8 py-4 bg-blue-600 text-white font-bold rounded-full flex items-center gap-2 hover:bg-blue-700">
+          入室する <ArrowRight size={20}/>
+        </button>
+      </div>
+    );
+  }
+
+  if (step === 'LOGIN') {
+    if (session?.settings.isAnonymous) {
+      return (
+        <div className="flex flex-col items-center justify-center p-8 space-y-6 text-center">
+          <h2 className="text-2xl font-bold">このルームは「匿名」です</h2>
+          <p className="text-slate-600">名前を入力せずに意見を投稿できます。</p>
+          <button onClick={() => setStep('VOTE')} className="px-8 py-4 bg-blue-600 text-white font-bold rounded-full">
+            意見入力へ進む
+          </button>
+        </div>
+      );
+    }
+
+    const students = Object.values(session?.students || {}).sort((a, b) => parseInt(a.number) - parseInt(b.number));
+    
+    return (
+      <div className="flex flex-col items-center justify-center p-8 space-y-6 w-full max-w-md mx-auto">
+        <h2 className="text-2xl font-bold">自分の名前を選択してください</h2>
+        <div className="w-full max-h-64 overflow-y-auto border-2 rounded-xl">
+          {students.map(s => (
+            <button
+              key={s.id}
+              onClick={() => setSelectedStudent(s)}
+              className={cn("w-full p-4 text-left border-b last:border-0 hover:bg-blue-50 transition-colors", selectedStudent?.id === s.id ? "bg-blue-100 font-bold" : "")}
+            >
+              <span className="inline-block w-8 text-slate-400">{s.number}.</span> {s.name}
+            </button>
+          ))}
+          {students.length === 0 && <div className="p-4 text-center">名簿がありません</div>}
+        </div>
+        <button onClick={handleLoginSubmit} disabled={!selectedStudent} className="w-full py-4 bg-blue-600 text-white font-bold rounded-full disabled:opacity-50">
+          決定
+        </button>
+      </div>
+    );
+  }
+
+  if (step === 'VOTE') {
+    return (
+      <form onSubmit={handleVoteSubmit} className="p-6 sm:p-12 space-y-10 w-full max-w-2xl mx-auto bg-white rounded-3xl shadow-xl mt-8">
+        <div className="flex justify-between items-center mb-6 border-b pb-4">
+          <span className="font-bold text-slate-600">ルーム: {roomCode}</span>
+          <span className="flex items-center gap-2 bg-slate-100 px-3 py-1 rounded-full text-slate-700">
+            <User size={16}/> {session?.settings.isAnonymous ? '匿名' : selectedStudent?.name}
+          </span>
+        </div>
+        
+        <div className="space-y-4">
+          <label className="block text-xl font-bold text-slate-800 text-center">1. あなたの立場は？</label>
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            {stances.map((s) => (
+              <button
+                key={s.id}
+                type="button"
+                onClick={() => setStance(s.id)}
+                className={cn(
+                  'flex flex-col items-center justify-center p-6 rounded-2xl border-2 transition-all duration-200 hover:opacity-100',
+                  s.color,
+                  stance === s.id ? 'ring-4 ring-offset-2 ring-blue-500 scale-105 border-transparent shadow-md opacity-100' : 'opacity-70'
+                )}
+              >
+                <div className="mb-3">{s.icon}</div>
+                <span className="font-bold text-lg">{s.label}</span>
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <div className="space-y-4">
+          <label htmlFor="comment" className="block text-xl font-bold text-slate-800 text-center">
+            2. その理由を教えてください
+          </label>
+          <textarea
+            id="comment"
+            rows={4}
+            value={comment}
+            onChange={(e) => setComment(e.target.value)}
+            placeholder="理由や意見を書いてください..."
+            className="w-full p-5 rounded-2xl border-2 border-slate-200 bg-slate-50 text-lg focus:ring-4 focus:ring-blue-500/20 focus:border-blue-500 resize-none outline-none"
+          />
+        </div>
+
+        <button
+          type="submit"
+          disabled={isSubmitting || !stance || !comment.trim()}
+          className="w-full flex items-center justify-center gap-3 py-5 px-8 rounded-full bg-blue-600 text-white text-xl font-bold disabled:opacity-50"
+        >
+          {isSubmitting ? '送信中...' : '意見を送信する'}
+          {!isSubmitting && <Send size={24} />}
+        </button>
+      </form>
+    );
+  }
+
+  if (step === 'DONE') {
+    return (
+      <div className="flex flex-col items-center justify-center p-12 text-center space-y-6 max-w-lg mx-auto bg-white rounded-3xl shadow-xl mt-12">
+        <div className="w-20 h-20 bg-emerald-100 text-emerald-600 rounded-full flex items-center justify-center">
+          <ThumbsUp size={40} />
+        </div>
+        <h2 className="text-3xl font-bold text-slate-800">送信完了！</h2>
+        <p className="text-slate-600 text-lg">あなたの意見が共有されました。<br/>前の画面（先生の画面）を見てみましょう。</p>
+        <Link href="/" className="mt-8 text-blue-600 hover:underline">トップへ戻る</Link>
+      </div>
+    );
+  }
+
+  return null;
+}
+
+export default function StudentPage() {
+  return (
+    <main className="flex-1 flex flex-col bg-slate-50 min-h-screen">
+      <Suspense fallback={<div className="p-8 text-center">読み込み中...</div>}>
+        <StudentFlow />
+      </Suspense>
+    </main>
+  );
+}
