@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ホンネ・キャンバス 取扱説明書</title>
+    <style>
+        body {
+            font-family: "Helvetica Neue", Arial, "Hiragino Kaku Gothic ProN", "Hiragino Sans", Meiryo, sans-serif;
+            line-height: 1.6;
+            color: #333;
+            max-width: 800px;
+            margin: 0 auto;
+            padding: 40px;
+            background: #fff;
+        }
+        h1 {
+            text-align: center;
+            border-bottom: 2px solid #2563eb;
+            padding-bottom: 10px;
+            color: #1e40af;
+        }
+        h2 {
+            border-bottom: 1px solid #e5e7eb;
+            padding-bottom: 5px;
+            margin-top: 40px;
+            color: #1e3a8a;
+        }
+        h3 {
+            margin-top: 25px;
+            color: #3b82f6;
+        }
+        p, li {
+            font-size: 15px;
+            color: #4b5563;
+        }
+        ul {
+            margin-bottom: 20px;
+        }
+        .highlight {
+            background-color: #f3f4f6;
+            padding: 15px;
+            border-left: 4px solid #3b82f6;
+            margin: 20px 0;
+            border-radius: 4px;
+        }
+        .print-btn {
+            display: block;
+            width: 200px;
+            margin: 30px auto;
+            padding: 15px;
+            background-color: #2563eb;
+            color: white;
+            text-align: center;
+            font-weight: bold;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 16px;
+        }
+        .print-btn:hover {
+            background-color: #1d4ed8;
+        }
+        @media print {
+            .print-btn {
+                display: none;
+            }
+            body {
+                padding: 0;
+            }
+        }
+    </style>
+</head>
+<body>
+    <button class="print-btn" onclick="window.print()">🖨️ PDFとして保存 (印刷)</button>
+
+    <h1>ホンネ・キャンバス 取扱説明書</h1>
+    
+    <p>「ホンネ・キャンバス」は、道徳や特別活動の授業で、児童生徒の多様な意見をリアルタイムで視覚化・共有するためのWebアプリケーションです。</p>
+    
+    <hr style="border: 0; border-top: 1px solid #e5e7eb; margin: 30px 0;">
+
+    <h2>1. 授業をはじめる（先生の準備）</h2>
+    
+    <h3>① アプリにアクセスする</h3>
+    <p>先生用PCまたはタブレットから、ホンネ・キャンバスのWebサイトにアクセスします。</p>
+    
+    <h3>② 投稿モードの設定</h3>
+    <p>画面に表示される「授業の準備」メニューから、以下の設定を行います。</p>
+    <ul>
+        <li><strong>匿名モード</strong>: 生徒は名前を入力せずに意見を投稿できます。（初期設定）</li>
+        <li><strong>記名モード</strong>: チェックを外すと、事前に登録した名簿から自分の名前を選んで投稿させるモードになります。</li>
+    </ul>
+    
+    <h3>③ ルームを作成する</h3>
+    <p>「ルームを作成して開始する」ボタンを押すと、4桁の<strong>ルーム番号</strong>と<strong>QRコード</strong>が発行されたダッシュボード（教員用画面）が開きます。</p>
+
+    <h2>2. 児童生徒に参加してもらう</h2>
+    
+    <h3>① QRコードを提示する</h3>
+    <p>教員用画面の上部に表示されているQRコードを、教室の大型モニターや電子黒板に映し出します。</p>
+    <ul>
+        <li><strong>全画面表示</strong>: QRコードにマウスを乗せてクリックすると、画面いっぱいにQRコードが拡大され、後ろの席の児童でも読み取りやすくなります。</li>
+    </ul>
+
+    <h3>② 本日のテーマを設定する</h3>
+    <p>QRコードの横にある「本日のテーマ (自動保存)」の入力欄に、話し合うテーマ（例：「SNSの使い方について」など）を入力します。<br>
+    入力したテーマは、児童生徒の画面に自動的に共有・表示されます。</p>
+
+    <h3>③ 生徒の操作</h3>
+    <ul>
+        <li>1. 生徒は端末（ChromebookやiPadなど）のカメラでQRコードを読み取ります。</li>
+        <li>2. （記名モードの場合）自分の名前を選択します。</li>
+        <li>3. 提示されたテーマを確認し、<strong>「賛成」「反対」「どちらともいえない」</strong> の中から自分の立場を選びます。</li>
+        <li>4. その理由や意見を入力し、「意見を送信する」ボタンを押します。</li>
+    </ul>
+
+    <h2>3. 授業中の意見の活用（先生の操作）</h2>
+    <p>生徒から送信された意見は、先生のダッシュボードに<strong>リアルタイムで自動反映</strong>されます。大型モニターに映しながら授業を進めることができます。</p>
+
+    <h3>① 割合グラフ</h3>
+    <p>クラス全体の意見の偏りを円グラフで確認できます。</p>
+
+    <h3>② 頻出キーワード（ワードクラウド）</h3>
+    <p>生徒の意見の中で多く使われている単語が大きく表示されます。「どんな言葉が多く出ているか」から議論を深めることができます。</p>
+
+    <h3>③ 意見一覧（賛成・反対・どちらともいえない）</h3>
+    <p>投稿された理由が、それぞれの立場ごとに一覧表示されます。</p>
+
+    <div class="highlight">
+        <strong>④ 【便利機能】全画面表示</strong><br>
+        グラフ・キーワード・各意見一覧の右上にある「拡大マーク（全画面表示アイコン）」をクリックすると、その部分だけが黒背景の全画面で表示されます。<br>
+        （例：反対意見だけを大きく映してクラス全員で注目する、といった使い方が可能です）
+    </div>
+
+    <h2>4. 授業の記録と終了</h2>
+
+    <h3>① 授業結果の画像保存（エクスポート）</h3>
+    <p>授業の終わりに、画面右上の緑色の<strong>「画像保存」</strong>ボタンを押してください。<br>
+    本日のテーマ、割合グラフ、キーワード、すべての意見一覧が<strong>1枚の画像（PNG形式）として自動でダウンロード</strong>されます。</p>
+    <ul>
+        <li>ダウンロードされた画像は、次の時間の振り返りや、学級通信、校務用の記録として活用できます。</li>
+    </ul>
+
+    <h3>② ルームを終了する</h3>
+    <p>右上の「ルーム終了」ボタンを押すと、授業のデータがクリアされ、最初の準備画面に戻ります。<br>
+    <strong>※ ルームを終了すると投稿された意見データは消去されますので、必ず事前に「画像保存」を行ってください。</strong></p>
+
+    <div style="text-align: center; margin-top: 50px; color: #9ca3af; font-size: 14px;">
+        ホンネ・キャンバス - クラスの意見をリアルタイムで共有しよう
+    </div>
+</body>
+</html>
