@@ -3,9 +3,9 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { db } from '@/lib/firebase';
 import { ref, set, onValue, remove, update } from 'firebase/database';
-import { StudentInfo, Opinion, RoomSession, Stance } from '@/types';
+import { StudentInfo, Opinion, RoomSession, Stance, RoomMode } from '@/types';
 import { QRCodeSVG } from 'qrcode.react';
-import { PieChart, Pie, Cell, ResponsiveContainer, Tooltip, Legend } from 'recharts';
+import { PieChart, Pie, Cell, ResponsiveContainer, Tooltip, Legend, BarChart, Bar, XAxis, YAxis, CartesianGrid } from 'recharts';
 import { RefreshCcw, Settings, Users, ArrowLeft, Maximize, X, Download, Edit3 } from 'lucide-react';
 import Link from 'next/link';
 import { cn } from '@/lib/utils';
@@ -37,9 +37,10 @@ export default function TeacherPage() {
   const [roster, setRoster] = useState<StudentInfo[]>([]);
   const [newStudent, setNewStudent] = useState({ number: '', name: '' });
   const [isQrExpanded, setIsQrExpanded] = useState(false);
+  const [roomMode, setRoomMode] = useState<RoomMode>('stance');
   
   // Dashboard Enhancements State
-  const [expandedSection, setExpandedSection] = useState<'pie' | 'wordcloud' | Stance | null>(null);
+  const [expandedSection, setExpandedSection] = useState<'pie' | 'wordcloud' | Stance | 'bar-1' | 'bar-2' | 'bar-3' | 'bar-4' | 'bar-5' | null>(null);
   const dashboardRef = useRef<HTMLDivElement>(null);
   const [themeInput, setThemeInput] = useState('');
   const [isExporting, setIsExporting] = useState(false);
@@ -78,7 +79,7 @@ export default function TeacherPage() {
     roster.forEach(s => { studentsRecord[s.id] = s; });
 
     const newSession: RoomSession = {
-      settings: { isAnonymous },
+      settings: { isAnonymous, mode: roomMode },
       students: studentsRecord,
       opinions: {}
     };
@@ -169,7 +170,27 @@ export default function TeacherPage() {
 
           <div className="space-y-8">
             <div className="bg-slate-50 p-6 rounded-xl border border-slate-200">
-              <h2 className="text-xl font-bold mb-4">1. 投稿モードの設定</h2>
+              <h2 className="text-xl font-bold mb-4">1. 授業モードの選択</h2>
+              <div className="flex flex-col sm:flex-row gap-4">
+                <label className={cn("flex-1 p-4 rounded-xl border-2 cursor-pointer transition-all", roomMode === 'stance' ? 'border-blue-500 bg-blue-50' : 'border-slate-200 bg-white hover:bg-slate-50')}>
+                  <div className="flex items-center gap-2 mb-2">
+                    <input type="radio" checked={roomMode === 'stance'} onChange={() => setRoomMode('stance')} className="w-5 h-5 text-blue-600" />
+                    <span className="font-bold text-lg">賛成・反対モード</span>
+                  </div>
+                  <p className="text-sm text-slate-500 ml-7">「賛成」「反対」「どちらともいえない」の3択で意見を集めます。</p>
+                </label>
+                <label className={cn("flex-1 p-4 rounded-xl border-2 cursor-pointer transition-all", roomMode === 'barometer' ? 'border-blue-500 bg-blue-50' : 'border-slate-200 bg-white hover:bg-slate-50')}>
+                  <div className="flex items-center gap-2 mb-2">
+                    <input type="radio" checked={roomMode === 'barometer'} onChange={() => setRoomMode('barometer')} className="w-5 h-5 text-blue-600" />
+                    <span className="font-bold text-lg">バロメーター (1〜5) モード</span>
+                  </div>
+                  <p className="text-sm text-slate-500 ml-7">「全くそう思わない(1)」〜「とてもそう思う(5)」の5段階で意見を集めます。</p>
+                </label>
+              </div>
+            </div>
+
+            <div className="bg-slate-50 p-6 rounded-xl border border-slate-200">
+              <h2 className="text-xl font-bold mb-4">2. 投稿モードの設定</h2>
               <label className="flex items-center gap-3 cursor-pointer">
                 <input
                   type="checkbox"
@@ -186,7 +207,7 @@ export default function TeacherPage() {
             <div className={cn("bg-slate-50 p-6 rounded-xl border border-slate-200 transition-opacity", isAnonymous ? "opacity-50" : "opacity-100")}>
               <h2 className="text-xl font-bold mb-4 flex items-center gap-2">
                 <Users className="text-slate-600" />
-                2. 名簿の登録 (記名モード用)
+                3. 名簿の登録 (記名モード用)
               </h2>
               <div className="flex gap-4 mb-4">
                 <input
@@ -240,6 +261,9 @@ export default function TeacherPage() {
   if (!session) return <div className="p-8 text-center">読み込み中...</div>;
 
   const opinionsList = Object.values(session.opinions || {});
+  const isBarometer = session.settings.mode === 'barometer';
+
+  // Stance stats
   const stats = {
     agree: opinionsList.filter(o => o.stance === 'agree').length,
     neutral: opinionsList.filter(o => o.stance === 'neutral').length,
@@ -250,6 +274,26 @@ export default function TeacherPage() {
     { name: 'どちらともいえない', value: stats.neutral, color: STANCE_CONFIG.neutral.color },
     { name: '反対', value: stats.disagree, color: STANCE_CONFIG.disagree.color },
   ].filter(d => d.value > 0);
+
+  // Barometer stats
+  const barometerStats = {
+    1: opinionsList.filter(o => o.rating === 1).length,
+    2: opinionsList.filter(o => o.rating === 2).length,
+    3: opinionsList.filter(o => o.rating === 3).length,
+    4: opinionsList.filter(o => o.rating === 4).length,
+    5: opinionsList.filter(o => o.rating === 5).length,
+  };
+  const barometerData = [
+    { name: '1', count: barometerStats[1] },
+    { name: '2', count: barometerStats[2] },
+    { name: '3', count: barometerStats[3] },
+    { name: '4', count: barometerStats[4] },
+    { name: '5', count: barometerStats[5] },
+  ];
+  const totalRating = opinionsList.reduce((acc, o) => acc + (o.rating || 0), 0);
+  const validRatingCount = opinionsList.filter(o => o.rating).length;
+  const averageRating = validRatingCount > 0 ? (totalRating / validRatingCount).toFixed(1) : '0.0';
+
   const wordCloudData = generateWordCloud(opinionsList);
   
   // URLを動的に生成（GitHub Pagesなどのサブディレクトリ構成でも確実に動くようにする）
@@ -272,6 +316,30 @@ export default function TeacherPage() {
           <Legend />
         </PieChart>
       </ResponsiveContainer>
+    </div>
+  );
+
+  const renderBarChart = () => (
+    <div className="w-full h-full min-h-[250px] flex flex-col">
+      <div className="text-center mb-2">
+        <span className="text-sm text-slate-500 font-bold">平均値: </span>
+        <span className="text-4xl font-black text-blue-600">{averageRating}</span>
+      </div>
+      <div className="flex-1 mt-4">
+        <ResponsiveContainer width="100%" height="100%">
+          <BarChart data={barometerData} margin={{ top: 20, right: 30, left: 0, bottom: 0 }}>
+            <CartesianGrid strokeDasharray="3 3" vertical={false} />
+            <XAxis dataKey="name" tick={{fontSize: 18, fontWeight: 'bold'}} />
+            <YAxis allowDecimals={false} />
+            <Tooltip cursor={{fill: '#f1f5f9'}} />
+            <Bar dataKey="count" fill="#3b82f6" radius={[6, 6, 0, 0]} label={{ position: 'top', fontWeight: 'bold', fontSize: 16 }}>
+              {barometerData.map((entry, index) => (
+                <Cell key={`cell-${index}`} fill={['#ef4444', '#f97316', '#eab308', '#84cc16', '#22c55e'][index]} />
+              ))}
+            </Bar>
+          </BarChart>
+        </ResponsiveContainer>
+      </div>
     </div>
   );
 
@@ -312,6 +380,29 @@ export default function TeacherPage() {
       )}
     </div>
   );
+
+  const renderRatingColumn = (rating: 1|2|3|4|5) => {
+    const list = opinionsList.filter(o => o.rating === rating).sort((a, b) => b.timestamp - a.timestamp);
+    const color = ['#ef4444', '#f97316', '#eab308', '#84cc16', '#22c55e'][rating - 1];
+    return (
+      <div className="p-4 flex-1 overflow-y-auto space-y-4">
+        {list.map((opinion) => (
+          <div key={opinion.id} className="bg-white p-4 rounded-xl shadow-sm border-2 relative animate-in fade-in slide-in-from-bottom-4 duration-500" style={{borderColor: color + '40'}}>
+            {!session.settings.isAnonymous && opinion.name && (
+              <div className="font-bold text-sm text-blue-700 mb-1">{opinion.name}</div>
+            )}
+            <p className="text-slate-700 text-lg font-medium">{opinion.comment}</p>
+            <div className="text-xs text-slate-400 mt-2 text-right">
+              {new Date(opinion.timestamp).toLocaleTimeString('ja-JP')}
+            </div>
+          </div>
+        ))}
+        {list.length === 0 && (
+          <div className="text-center text-slate-400 py-8 text-sm">意見がありません</div>
+        )}
+      </div>
+    );
+  };
 
   return (
     <div className="min-h-screen bg-slate-100 flex flex-col relative">
@@ -381,7 +472,7 @@ export default function TeacherPage() {
         )}
 
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-          {/* 円グラフ */}
+          {/* グラフ */}
           <div className="bg-white p-6 rounded-2xl shadow-sm border border-slate-200 flex flex-col group relative">
             <div className="flex justify-between items-center mb-4 border-b pb-2">
               <h2 className="text-lg font-bold text-slate-700">割合 (計: {opinionsList.length}件)</h2>
@@ -389,7 +480,7 @@ export default function TeacherPage() {
                 <Maximize size={18} />
               </button>
             </div>
-            {opinionsList.length > 0 ? renderPieChart() : <div className="flex-1 flex items-center justify-center text-slate-400">データがありません</div>}
+            {opinionsList.length > 0 ? (isBarometer ? renderBarChart() : renderPieChart()) : <div className="flex-1 flex items-center justify-center text-slate-400">データがありません</div>}
           </div>
 
           {/* ワードクラウド */}
@@ -405,21 +496,48 @@ export default function TeacherPage() {
         </div>
 
         {/* 意見一覧 */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6 flex-1 min-h-[400px]">
-          {(['agree', 'neutral', 'disagree'] as const).map((stance) => (
-            <div key={stance} className={`rounded-2xl border ${STANCE_CONFIG[stance].borderColor} ${STANCE_CONFIG[stance].bgColor} overflow-hidden flex flex-col relative`}>
-              <div className={`p-4 border-b ${STANCE_CONFIG[stance].borderColor} font-bold flex justify-between items-center`} style={{ color: STANCE_CONFIG[stance].color }}>
-                <span className="text-lg">{STANCE_CONFIG[stance].label} ({stats[stance]})</span>
-                <button onClick={() => setExpandedSection(stance)} className="opacity-70 hover:opacity-100 transition-opacity p-1" title="全画面表示">
-                  <Maximize size={18} />
-                </button>
+        {isBarometer ? (
+          <div className="grid grid-cols-1 md:grid-cols-5 gap-4 flex-1 min-h-[400px]">
+            {([1, 2, 3, 4, 5] as const).map((r) => {
+              const colors = [
+                { color: '#ef4444', bg: 'bg-red-50', border: 'border-red-200' },
+                { color: '#f97316', bg: 'bg-orange-50', border: 'border-orange-200' },
+                { color: '#eab308', bg: 'bg-yellow-50', border: 'border-yellow-200' },
+                { color: '#84cc16', bg: 'bg-lime-50', border: 'border-lime-200' },
+                { color: '#22c55e', bg: 'bg-green-50', border: 'border-green-200' },
+              ][r - 1];
+              return (
+                <div key={r} className={`rounded-2xl border ${colors.border} ${colors.bg} overflow-hidden flex flex-col relative`}>
+                  <div className={`p-4 border-b ${colors.border} font-bold flex justify-between items-center`} style={{ color: colors.color }}>
+                    <span className="text-2xl font-black">{r} <span className="text-sm font-bold">({barometerStats[r as 1|2|3|4|5]})</span></span>
+                    <button onClick={() => setExpandedSection(`bar-${r}` as any)} className="opacity-70 hover:opacity-100 transition-opacity p-1" title="全画面表示">
+                      <Maximize size={18} />
+                    </button>
+                  </div>
+                  <div className="flex-1 overflow-hidden flex flex-col">
+                    {renderRatingColumn(r as 1|2|3|4|5)}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-6 flex-1 min-h-[400px]">
+            {(['agree', 'neutral', 'disagree'] as const).map((stance) => (
+              <div key={stance} className={`rounded-2xl border ${STANCE_CONFIG[stance].borderColor} ${STANCE_CONFIG[stance].bgColor} overflow-hidden flex flex-col relative`}>
+                <div className={`p-4 border-b ${STANCE_CONFIG[stance].borderColor} font-bold flex justify-between items-center`} style={{ color: STANCE_CONFIG[stance].color }}>
+                  <span className="text-lg">{STANCE_CONFIG[stance].label} ({stats[stance]})</span>
+                  <button onClick={() => setExpandedSection(stance)} className="opacity-70 hover:opacity-100 transition-opacity p-1" title="全画面表示">
+                    <Maximize size={18} />
+                  </button>
+                </div>
+                <div className="flex-1 overflow-hidden flex flex-col">
+                  {renderStanceColumn(stance)}
+                </div>
               </div>
-              <div className="flex-1 overflow-hidden flex flex-col">
-                {renderStanceColumn(stance)}
-              </div>
-            </div>
-          ))}
-        </div>
+            ))}
+          </div>
+        )}
       </div>
 
       {/* QRコード全画面モーダル */}
@@ -468,7 +586,7 @@ export default function TeacherPage() {
             {expandedSection === 'pie' && (
               <div className="flex-1 flex flex-col p-8">
                 <h2 className="text-3xl font-bold text-slate-800 mb-8 border-b pb-4">全体の割合 (計: {opinionsList.length}件)</h2>
-                {opinionsList.length > 0 ? renderPieChart() : <div className="flex-1 flex items-center justify-center text-slate-400 text-2xl">データがありません</div>}
+                {opinionsList.length > 0 ? (isBarometer ? renderBarChart() : renderPieChart()) : <div className="flex-1 flex items-center justify-center text-slate-400 text-2xl">データがありません</div>}
               </div>
             )}
 
@@ -494,6 +612,33 @@ export default function TeacherPage() {
                    {renderStanceColumn(expandedSection)}
                 </div>
               </div>
+            )}
+
+            {expandedSection?.startsWith('bar-') && (
+              (() => {
+                const r = parseInt(expandedSection.split('-')[1]) as 1|2|3|4|5;
+                const colors = [
+                  { color: '#ef4444', bg: 'bg-red-50', border: 'border-red-200' },
+                  { color: '#f97316', bg: 'bg-orange-50', border: 'border-orange-200' },
+                  { color: '#eab308', bg: 'bg-yellow-50', border: 'border-yellow-200' },
+                  { color: '#84cc16', bg: 'bg-lime-50', border: 'border-lime-200' },
+                  { color: '#22c55e', bg: 'bg-green-50', border: 'border-green-200' },
+                ][r - 1];
+                return (
+                  <div className={`flex-1 flex flex-col bg-white overflow-hidden`}>
+                    <div 
+                      className={`p-6 border-b-4 ${colors.border} ${colors.bg}`}
+                    >
+                      <h2 className="text-4xl font-black text-center" style={{ color: colors.color }}>
+                        {r} ({barometerStats[r]})
+                      </h2>
+                    </div>
+                    <div className="flex-1 overflow-hidden bg-slate-50 p-4 sm:p-8">
+                       {renderRatingColumn(r)}
+                    </div>
+                  </div>
+                );
+              })()
             )}
           </div>
         </div>

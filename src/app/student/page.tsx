@@ -4,7 +4,7 @@ import { useState, useEffect, Suspense } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { db } from '@/lib/firebase';
 import { ref, get, set } from 'firebase/database';
-import { RoomSession, Stance, StudentInfo } from '@/types';
+import { RoomSession, Stance, StudentInfo, RoomMode } from '@/types';
 import { cn } from '@/lib/utils';
 import { ThumbsUp, ThumbsDown, HelpCircle, Send, ArrowRight, User } from 'lucide-react';
 import Link from 'next/link';
@@ -22,6 +22,7 @@ function StudentFlow() {
 
   // Form State
   const [stance, setStance] = useState<Stance | null>(null);
+  const [rating, setRating] = useState<number | null>(null);
   const [comment, setComment] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
 
@@ -58,20 +59,29 @@ function StudentFlow() {
 
   const handleVoteSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!stance || !comment.trim()) return;
+    const isBarometer = session?.settings.mode === 'barometer';
+    if (!comment.trim()) return;
+    if (isBarometer && !rating) return;
+    if (!isBarometer && !stance) return;
 
     setIsSubmitting(true);
     const opinionId = Date.now().toString() + Math.random().toString(36).substring(7);
     const name = session?.settings.isAnonymous ? '匿名' : selectedStudent?.name;
 
+    const payload: any = {
+      id: opinionId,
+      comment,
+      name,
+      timestamp: Date.now()
+    };
+    if (isBarometer) {
+      payload.rating = rating;
+    } else {
+      payload.stance = stance;
+    }
+
     try {
-      await set(ref(db, `rooms/${roomCode}/opinions/${opinionId}`), {
-        id: opinionId,
-        stance,
-        comment,
-        name,
-        timestamp: Date.now()
-      });
+      await set(ref(db, `rooms/${roomCode}/opinions/${opinionId}`), payload);
       setStep('DONE');
     } catch (e) {
       console.error(e);
@@ -161,24 +171,53 @@ function StudentFlow() {
         )}
         
         <div className="space-y-4">
-          <label className="block text-2xl font-black text-black text-center">1. あなたの立場は？</label>
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-            {stances.map((s) => (
-              <button
-                key={s.id}
-                type="button"
-                onClick={() => setStance(s.id)}
-                className={cn(
-                  'flex flex-col items-center justify-center p-6 rounded-2xl border-2 transition-all duration-200 hover:opacity-100',
-                  s.color,
-                  stance === s.id ? 'ring-4 ring-offset-2 ring-blue-500 scale-105 border-transparent shadow-md opacity-100' : 'opacity-70'
-                )}
-              >
-                <div className="mb-3">{s.icon}</div>
-                <span className="font-bold text-lg">{s.label}</span>
-              </button>
-            ))}
-          </div>
+          <label className="block text-2xl font-black text-black text-center">
+            1. {session?.settings.mode === 'barometer' ? 'あなたの考えは？' : 'あなたの立場は？'}
+          </label>
+          
+          {session?.settings.mode === 'barometer' ? (
+            <div className="flex flex-col gap-2 max-w-xl mx-auto w-full">
+              <div className="flex justify-between text-sm font-bold text-slate-500 px-2 mb-2">
+                <span>全くそう思わない</span>
+                <span>とてもそう思う</span>
+              </div>
+              <div className="flex justify-between gap-2 sm:gap-4">
+                {[1, 2, 3, 4, 5].map((num) => (
+                  <button
+                    key={num}
+                    type="button"
+                    onClick={() => setRating(num)}
+                    className={cn(
+                      'flex-1 py-4 sm:py-6 rounded-2xl border-2 transition-all duration-200 text-3xl font-black flex flex-col items-center justify-center hover:opacity-100',
+                      rating === num 
+                        ? 'bg-blue-600 text-white border-blue-600 shadow-md scale-110 opacity-100' 
+                        : 'bg-white text-blue-600 border-blue-200 opacity-70 hover:bg-blue-50'
+                    )}
+                  >
+                    {num}
+                  </button>
+                ))}
+              </div>
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+              {stances.map((s) => (
+                <button
+                  key={s.id}
+                  type="button"
+                  onClick={() => setStance(s.id)}
+                  className={cn(
+                    'flex flex-col items-center justify-center p-6 rounded-2xl border-2 transition-all duration-200 hover:opacity-100',
+                    s.color,
+                    stance === s.id ? 'ring-4 ring-offset-2 ring-blue-500 scale-105 border-transparent shadow-md opacity-100' : 'opacity-70'
+                  )}
+                >
+                  <div className="mb-3">{s.icon}</div>
+                  <span className="font-bold text-lg">{s.label}</span>
+                </button>
+              ))}
+            </div>
+          )}
         </div>
 
         <div className="space-y-4">
@@ -197,7 +236,7 @@ function StudentFlow() {
 
         <button
           type="submit"
-          disabled={isSubmitting || !stance || !comment.trim()}
+          disabled={isSubmitting || (session?.settings.mode === 'barometer' ? !rating : !stance) || !comment.trim()}
           className="w-full flex items-center justify-center gap-3 py-5 px-8 rounded-full bg-blue-600 text-white text-xl font-bold disabled:opacity-50"
         >
           {isSubmitting ? '送信中...' : '意見を送信する'}
